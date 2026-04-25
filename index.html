@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfect Timing</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #050508;
+            color: #c8d0e0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        #game-container {
+            width: 100%;
+            max-width: 700px;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 { font-size: 1.8rem; font-weight: 300; letter-spacing: 2px; margin-bottom: 10px; color: #8b9bb5; }
+        .subtitle { font-size: 0.9rem; color: #4a5568; margin-bottom: 40px; }
+        #track {
+            position: relative;
+            width: 100%;
+            height: 8px;
+            background: #111118;
+            border-radius: 4px;
+            margin: 20px 0;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5) inset;
+        }
+        #sweet-spot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            height: 16px;
+            background: rgba(79, 172, 254, 0.12);
+            border: 1px solid rgba(79, 172, 254, 0.4);
+            border-radius: 8px;
+            transition: width 0.4s ease;
+            box-shadow: 0 0 15px rgba(79, 172, 254, 0.2);
+        }
+        #sweet-spot::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(79, 172, 254, 0.25);
+            border-radius: 6px;
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 0.1; transform: scale(1.05); }
+        }
+        #orb {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle at 30% 30%, #6bc5ff, #2563eb);
+            border-radius: 50%;
+            box-shadow: 0 0 10px 3px rgba(37, 99, 235, 0.6);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            transition: box-shadow 0.15s;
+        }
+        #orb.near { box-shadow: 0 0 25px 8px rgba(37, 99, 235, 0.9); background: radial-gradient(circle at 30% 30%, #9edbff, #4b8eff); }
+        #progress { display: flex; justify-content: center; gap: 18px; margin-top: 40px; font-size: 1.5rem; letter-spacing: 6px; color: #2d3748; }
+        .dot { transition: all 0.2s ease; }
+        .dot.filled { color: #4facfe; text-shadow: 0 0 10px rgba(79, 172, 254, 0.7); }
+        .dot.lost { animation: shake 0.3s; color: #ff4757; text-shadow: 0 0 8px rgba(255, 71, 87, 0.5); }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        #feedback {
+            position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 2.5rem; font-weight: 600; letter-spacing: 3px;
+            opacity: 0; pointer-events: none; transition: opacity 0.1s, transform 0.1s;
+            z-index: 10;
+        }
+        #feedback.show { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+        #feedback.hit { color: #00ff88; text-shadow: 0 0 25px rgba(0, 255, 136, 0.5); }
+        #feedback.miss { color: #ff4757; text-shadow: 0 0 15px rgba(255, 71, 87, 0.4); }
+        #riddle-overlay {
+            position: fixed; inset: 0; background: #000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 1.2s ease; z-index: 100;
+        }
+        #riddle-overlay.reveal { opacity: 1; pointer-events: auto; }
+        #riddle {
+            font-family: 'Courier New', monospace;
+            font-size: clamp(1.4rem, 4vw, 2rem);
+            color: #e2e8f0; text-align: center; line-height: 2; letter-spacing: 1px;
+            text-shadow: 0 0 20px rgba(140, 190, 255, 0.6), 0 0 40px rgba(100, 150, 255, 0.3);
+            max-width: 85%;
+        }
+        #riddle .line { opacity: 0; transform: translateY(15px); transition: all 0.8s ease; }
+        #riddle-overlay.reveal .line:nth-child(1) { opacity: 1; transform: translateY(0); transition-delay: 0.4s; }
+        #riddle-overlay.reveal .line:nth-child(2) { opacity: 1; transform: translateY(0); transition-delay: 0.9s; }
+        #riddle-overlay.reveal .line:nth-child(3) { opacity: 1; transform: translateY(0); transition-delay: 1.4s; }
+        .hint { font-size: 0.8rem; color: #4a5568; margin-top: 20px; opacity: 0.7; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <h1>PERFECT TIMING</h1>
+        <div class="subtitle">Tap or click when the orb enters the glowing zone</div>
+        <div id="track">
+            <div id="sweet-spot"></div>
+            <div id="orb"></div>
+        </div>
+        <div id="progress">
+            <span class="dot">○</span><span class="dot">○</span><span class="dot">○</span><span class="dot">○</span><span class="dot">○</span>
+        </div>
+        <div class="hint">Miss once resets your progress</div>
+    </div>
+    <div id="feedback"></div>
+    <div id="riddle-overlay">
+        <div id="riddle">
+            <div class="line">Trees offer me for free.</div>
+            <div class="line">I disappear when the sun hides.</div>
+            <div class="line">I am relief without touch.</div>
+        </div>
+    </div>
+
+    <script>
+        const track = document.getElementById('track');
+        const orb = document.getElementById('orb');
+        const sweetSpot = document.getElementById('sweet-spot');
+        const dots = document.querySelectorAll('.dot');
+        const feedback = document.getElementById('feedback');
+        const riddleOverlay = document.getElementById('riddle-overlay');
+
+        let pos, dir, speed, sweetWidth, hits, trackWidth, isRunning, lastTime, animId;
+        const MAX_HITS = 5;
+        const ORB_RADIUS = 10;
+        
+        // Balanced difficulty curve (pixels per second)
+        const speedCurve = [320, 420, 520, 620, 750];
+        const widthCurve = [90, 72, 56, 44, 34];
+
+        function init() {
+            trackWidth = track.offsetWidth;
+            resetGame();
+            lastTime = performance.now();
+            requestAnimationFrame(animate); // FIX: properly passes timestamp
+        }
+
+        function resetGame() {
+            speed = speedCurve[0];
+            sweetWidth = widthCurve[0];
+            pos = ORB_RADIUS;
+            dir = 1;
+            hits = 0;
+            isRunning = true;
+            updateVisuals();
+        }
+
+        function updateVisuals() {
+            sweetSpot.style.width = `${sweetWidth}px`;
+            dots.forEach((dot, i) => {
+                dot.className = 'dot';
+                if (i < hits) dot.classList.add('filled');
+            });
+        }
+
+        function showFeedback(type) {
+            feedback.textContent = type === 'hit' ? '✓ HIT' : '✗ MISS';
+            feedback.className = `show ${type}`;
+            setTimeout(() => feedback.className = '', 200);
+        }
+
+        function checkTiming() {
+            if (!isRunning) return;
+            const center = trackWidth / 2;
+            const dist = Math.abs(pos - center);
+            const threshold = sweetWidth / 2;
+
+            if (dist < threshold) {
+                hits++;
+                showFeedback('hit');
+                
+                if (hits >= MAX_HITS) {
+                    isRunning = false;
+                    cancelAnimationFrame(animId);
+                    setTimeout(() => riddleOverlay.classList.add('reveal'), 300);
+                } else {
+                    speed = speedCurve[hits];
+                    sweetWidth = widthCurve[hits];
+                    updateVisuals();
+                }
+            } else {
+                hits = 0;
+                showFeedback('miss');
+                dots.forEach((d) => d.classList.add('lost'));
+                setTimeout(() => updateVisuals(), 300);
+                
+                document.body.style.background = '#0a0405';
+                setTimeout(() => document.body.style.background = '#050508', 120);
+            }
+        }
+
+        function animate(now) {
+            if (!isRunning) return;
+            
+            // Safety fallback for first frame
+            if (now === undefined) now = performance.now();
+            
+            // Cap dt to prevent giant jumps if tab is inactive
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            pos += speed * dir * dt;
+            
+            if (pos >= trackWidth - ORB_RADIUS) {
+                pos = trackWidth - ORB_RADIUS;
+                dir = -1;
+            } else if (pos <= ORB_RADIUS) {
+                pos = ORB_RADIUS;
+                dir = 1;
+            }
+
+            orb.style.left = `${pos}px`;
+            
+            // Visual cue when approaching zone
+            const center = trackWidth / 2;
+            const dist = Math.abs(pos - center);
+            orb.classList.toggle('near', dist < sweetWidth * 1.2);
+
+            animId = requestAnimationFrame(animate);
+        }
+
+        document.addEventListener('click', checkTiming);
+        document.addEventListener('touchstart', (e) => { e.preventDefault(); checkTiming(); }, { passive: false });
+        window.addEventListener('resize', () => { trackWidth = track.offsetWidth; });
+
+        init();
+    </script>
+</body>
+</html>
